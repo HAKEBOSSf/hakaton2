@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Алматы · Smart City Command Center</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root{
+  --bg:#0b0e14;--card:#161d26;--card2:#1a2233;--card3:#1e2a3a;
+  --red:#e91e63;--red-d:rgba(233,30,99,0.15);--red-b:rgba(233,30,99,0.3);
+  --blue:#3b82f6;--blue-d:rgba(59,130,246,0.12);
+  --green:#10b981;--green-d:rgba(16,185,129,0.12);
+  --amber:#f59e0b;--amber-d:rgba(245,158,11,0.12);
+  --cyan:#06b6d4;--purple:#8b5cf6;
+  --t1:#e8eaf0;--t2:#8a92a6;--t3:#4a5568;
+  --b1:rgba(255,255,255,0.06);--b2:rgba(255,255,255,0.11);
+  --r:8px;--f:'Inter',system-ui,sans-serif;--m:'JetBrains Mono',monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;background:var(--bg);color:var(--t1);font-family:var(--f);font-size:13px;overflow:hidden}
+::-webkit-scrollbar{width:3px;height:3px}
+::-webkit-scrollbar-thumb{background:var(--t3);border-radius:2px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ══ TOPBAR ══ */
+.topbar{height:50px;display:flex;align-items:center;background:var(--card);border-bottom:1px solid var(--b1);padding:0 16px;gap:12px;flex-shrink:0;z-index:300}
+.tb-brand{display:flex;align-items:center;gap:10px}
+.tb-dot{width:8px;height:8px;border-radius:50%;background:var(--red);box-shadow:0 0 8px var(--red);animation:glow 2s infinite}
+@keyframes glow{0%,100%{opacity:1}50%{opacity:.4}}
+.tb-name{font-size:14px;font-weight:700;letter-spacing:.02em}
+.tb-sub{font-size:10px;color:var(--t2);text-transform:uppercase;letter-spacing:.07em}
+.tb-sep{width:1px;height:22px;background:var(--b2);flex-shrink:0}
+.tb-kpi{display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:20px;border:1px solid var(--b1)}
+.tb-kpi .tl{font-size:11px;color:var(--t2)}
+.tb-kpi .tv{font-size:11px;font-weight:700;font-family:var(--m)}
+
+/* VIEW TABS in topbar */
+.view-tabs{display:flex;gap:2px;background:var(--bg);border-radius:6px;padding:3px;border:1px solid var(--b1)}
+.vt{padding:5px 14px;border-radius:4px;border:none;background:none;color:var(--t2);font-size:12px;font-weight:500;cursor:pointer;font-family:var(--f);transition:.2s;display:flex;align-items:center;gap:6px}
+.vt.active{background:var(--card2);color:var(--t1)}
+.vt:hover:not(.active){color:var(--t1)}
+
+.tb-space{flex:1}
+.live-pill{display:flex;align-items:center;gap:5px;background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.25);padding:3px 10px;border-radius:20px;font-size:10px;color:var(--green);font-family:var(--m)}
+.ldot{width:5px;height:5px;border-radius:50%;background:var(--green);animation:glow 1.5s infinite}
+.tb-clock{font-family:var(--m);font-size:12px;color:var(--t2);min-width:72px;text-align:right}
+.tb-alerts{background:var(--red);color:#fff;font-size:10px;font-weight:700;padding:3px 8px;border-radius:10px;font-family:var(--m);animation:glow 1.5s infinite;cursor:pointer}
+
+/* ══ CRITICAL BANNER ══ */
+.crit-bar{height:34px;background:rgba(233,30,99,.1);border-bottom:1px solid rgba(233,30,99,.28);display:flex;align-items:center;padding:0 16px;gap:10px;flex-shrink:0}
+.crit-icon{color:var(--red);font-size:14px;animation:glow 1s infinite}
+.crit-label{font-size:12px;font-weight:700;color:var(--red)}
+.crit-txt{font-size:11px;color:rgba(233,30,99,.75)}
+.crit-pill{background:var(--red);color:#fff;font-size:9px;font-weight:700;padding:2px 8px;border-radius:4px;font-family:var(--m)}
+.crit-sp{flex:1}
+.crit-time{font-size:10px;color:rgba(233,30,99,.55);font-family:var(--m)}
+.crit-x{background:none;border:none;color:var(--t3);cursor:pointer;font-size:15px;padding:0 4px;line-height:1}
+
+/* ══ MAIN VIEW CONTAINER ══ */
+.view-container{flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column}
+
+/* ══ VIEWS ══ */
+.main-view{position:absolute;inset:0;display:flex;flex-direction:column;transition:opacity .28s ease,transform .28s ease;will-change:opacity,transform;pointer-events:none;opacity:0;transform:translateX(18px)}
+.main-view.active{opacity:1;pointer-events:all;transform:translateX(0)}
+
+/* ══ APP SHELL (inside dashboard view) ══ */
+.shell{display:flex;width:100%;flex:1;overflow:hidden}
+
+/* ══ LEFT SIDEBAR ══ */
+.lsb{width:220px;flex-shrink:0;background:var(--card);border-right:1px solid var(--b1);display:flex;flex-direction:column;overflow-y:auto}
+.lsb-logo{padding:14px 14px 8px;border-bottom:1px solid var(--b1)}
+.lsb-logo-city{font-size:13px;font-weight:700;margin-bottom:1px}
+.lsb-logo-sub{font-size:9px;color:var(--t3);text-transform:uppercase;letter-spacing:.07em}
+.lsb-section{padding:10px 12px 4px;font-size:9px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:.09em}
+.nav-item{display:flex;align-items:center;gap:9px;padding:8px 12px;cursor:pointer;border-left:2px solid transparent;transition:.15s;font-size:12px;font-weight:500;color:var(--t2)}
+.nav-item:hover{background:var(--card2);color:var(--t1)}
+.nav-item.active{background:var(--card2);border-left-color:var(--blue);color:var(--t1)}
+.nav-item .ni-icon{width:15px;text-align:center;font-size:13px;flex-shrink:0}
+.nav-item .ni-label{flex:1}
+.nav-badge{font-size:9px;font-weight:700;padding:1px 6px;border-radius:9px;font-family:var(--m)}
+.nb-r{background:rgba(233,30,99,.18);color:#f48fb1}.nb-a{background:rgba(245,158,11,.18);color:#fbbf24}.nb-g{background:rgba(16,185,129,.18);color:#34d399}
+
+.anomaly-block{margin:8px 10px;background:rgba(233,30,99,.07);border:1px solid rgba(233,30,99,.2);border-radius:var(--r);padding:10px 12px}
+.ab-title{font-size:9px;font-weight:700;color:rgba(233,30,99,.7);text-transform:uppercase;letter-spacing:.07em;margin-bottom:7px}
+.ab-item{display:flex;align-items:flex-start;gap:7px;padding:5px 0;border-bottom:1px solid rgba(233,30,99,.1)}
+.ab-item:last-child{border-bottom:none;padding-bottom:0}
+.ab-dot{width:5px;height:5px;border-radius:50%;margin-top:4px;flex-shrink:0}
+.ab-text{font-size:10px;color:var(--t2);flex:1;line-height:1.4}
+.ab-time{font-size:9px;color:var(--t3);font-family:var(--m);flex-shrink:0}
+.forecast-block{margin:8px 10px 12px;background:rgba(139,92,246,.07);border:1px solid rgba(139,92,246,.2);border-radius:var(--r);padding:10px 12px}
+.fb-title{font-size:9px;font-weight:700;color:rgba(139,92,246,.7);text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px}
+.fb-text{font-size:11px;color:var(--t2);line-height:1.65}
+.fb-tag{display:inline-flex;align-items:center;gap:4px;font-size:10px;color:#a78bfa;margin-top:6px}
+
+/* ══ CENTER ══ */
+.center{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+
+/* Section tabs inside center */
+.sec-tabs-bar{padding:10px 14px 0;display:flex;align-items:center;gap:8px;background:var(--bg);border-bottom:1px solid var(--b1);flex-shrink:0}
+.sec-btn{padding:7px 14px;border-radius:5px 5px 0 0;border:1px solid transparent;border-bottom:none;background:none;font-size:12px;font-weight:500;color:var(--t2);cursor:pointer;font-family:var(--f);transition:.15s;position:relative;top:1px}
+.sec-btn.active{background:var(--card);border-color:var(--b1);color:var(--t1)}
+.sec-btn:hover:not(.active){color:var(--t1);background:rgba(255,255,255,.03)}
+
+/* Scrollable section area */
+.sec-area{flex:1;overflow-y:auto;padding:14px}
+
+/* Individual sections — hidden by default, shown when active */
+.sec-view{display:none;flex-direction:column;gap:12px;animation:fadeIn .2s ease}
+.sec-view.active{display:flex}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ══ KPI ══ */
+.kpi-row{display:grid;gap:10px}
+.kpi-row.cols4{grid-template-columns:repeat(4,1fr)}
+.kpi-row.cols2{grid-template-columns:repeat(2,1fr)}
+.kpi{background:var(--card2);border:1px solid var(--b1);border-radius:var(--r);padding:12px 14px;cursor:pointer;position:relative;overflow:hidden;transition:.2s}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--kc,var(--blue))}
+.kpi:hover{border-color:var(--b2);transform:translateY(-1px)}
+.kpi.anomaly{border-color:rgba(233,30,99,.4);animation:aFlash 2s ease-in-out infinite}
+@keyframes aFlash{0%,100%{box-shadow:0 0 0 rgba(233,30,99,0)}50%{box-shadow:0 0 18px rgba(233,30,99,.22)}}
+.kpi-label{font-size:10px;color:var(--t2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:5px}
+.kpi-val{font-size:22px;font-weight:700;font-family:var(--m);line-height:1}
+.kpi-delta{font-size:10px;margin-top:4px;font-family:var(--m)}
+.up{color:var(--red)}.down{color:var(--green)}.neutral{color:var(--t3)}
+.kpi-pred{font-size:9px;color:var(--amber);margin-top:5px}
+
+/* Charts */
+.charts-row{display:grid;gap:10px}
+.charts-row.cols3{grid-template-columns:repeat(3,1fr)}
+.charts-row.cols2{grid-template-columns:repeat(2,1fr)}
+.charts-row.cols1{grid-template-columns:1fr}
+.chart-card{background:var(--card);border:1px solid var(--b1);border-radius:var(--r);padding:12px}
+.cc-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.cc-title{font-size:10px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.06em}
+.cc-badge{font-size:9px;font-weight:700;padding:2px 7px;border-radius:4px;font-family:var(--m)}
+.cw{position:relative;height:120px}
+.cw-lg{position:relative;height:200px}
+
+/* Bottom row */
+.bottom-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* ══ RIGHT SIDEBAR ══ */
+.rsb{width:296px;flex-shrink:0;background:var(--card);border-left:1px solid var(--b1);display:flex;flex-direction:column;overflow:hidden}
+.rsb-hd{padding:12px 14px 10px;border-bottom:1px solid var(--b1);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.rsb-title{font-size:11px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.06em}
+.rsb-count{font-size:10px;font-weight:700;background:var(--red-d);color:var(--red);border:1px solid var(--red-b);padding:2px 8px;border-radius:10px;font-family:var(--m)}
+.inc-list{flex:1;overflow-y:auto;padding:10px}
+.inc{background:var(--card2);border:1px solid var(--b1);border-radius:var(--r);padding:11px 12px;cursor:pointer;margin-bottom:8px;transition:.2s;position:relative;overflow:hidden}
+.inc:last-child{margin-bottom:0}
+.inc::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px}
+.inc.critical::before{background:var(--red)}.inc.warning::before{background:var(--amber)}
+.inc:hover{border-color:var(--b2);background:var(--card3)}
+.inc.critical:hover{border-color:rgba(233,30,99,.3)}
+.inc.hidden-inc{display:none!important}
+.inc-top{display:flex;align-items:flex-start;gap:8px;margin-bottom:6px}
+.inc-emoji{font-size:15px;flex-shrink:0;margin-top:1px}
+.inc-title{font-size:12px;font-weight:600;line-height:1.3;flex:1}
+.inc-sev{font-size:9px;font-weight:700;padding:2px 6px;border-radius:4px;flex-shrink:0;margin-top:1px;font-family:var(--m)}
+.is-c{background:var(--red-d);color:var(--red);border:1px solid var(--red-b)}.is-w{background:var(--amber-d);color:var(--amber);border:1px solid rgba(245,158,11,.3)}
+.inc-cat{font-size:10px;color:var(--t3);font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px}
+.inc-val{font-size:11px;color:var(--t2)}
+.inc-val b{font-family:var(--m);font-weight:600}
+.inc-spark{height:28px;margin:7px 0}
+.inc-forecast{font-size:10px;color:var(--amber);background:rgba(245,158,11,.07);border:1px solid rgba(245,158,11,.18);border-radius:4px;padding:4px 7px;margin-top:6px;line-height:1.45}
+.inc-forecast::before{content:'◆ ';font-size:8px}
+.inc-meta{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
+.inc-loc{font-size:10px;color:var(--t3)}
+.inc-time{font-size:10px;color:var(--t3);font-family:var(--m)}
+.rsb-sys{padding:10px 14px;border-top:1px solid var(--b1);flex-shrink:0}
+.rsb-sys-title{font-size:9px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:7px}
+.sys-row{display:flex;align-items:center;gap:7px;margin-bottom:4px}
+.sys-row:last-child{margin-bottom:0}
+.sys-dot{width:5px;height:5px;border-radius:50%;flex-shrink:0}
+.sys-label{font-size:10px;color:var(--t2);flex:1}
+.sys-up{font-size:10px;font-family:var(--m);color:var(--t3)}
+
+/* ══ MAP VIEW ══ */
+#map-view-inner{flex:1;position:relative;overflow:hidden}
+#leaflet-map{width:100%;height:100%}
+.map-chip-tl{position:absolute;top:10px;left:10px;z-index:600;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+.mchip{background:rgba(11,14,20,.9);backdrop-filter:blur(8px);border:1px solid var(--b2);border-radius:6px;padding:6px 12px;font-size:11px;display:flex;align-items:center;gap:7px;pointer-events:all}
+.mchip b{font-size:13px;font-weight:700}
+.map-legend-br{position:absolute;bottom:12px;right:12px;z-index:600;background:rgba(11,14,20,.9);backdrop-filter:blur(8px);border:1px solid var(--b2);border-radius:6px;padding:10px 12px}
+.leg-row{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--t2);margin-bottom:4px}
+.leg-row:last-child{margin-bottom:0}
+.leg-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.map-inc-panel{position:absolute;top:10px;right:10px;z-index:600;width:260px;background:rgba(11,14,20,.92);backdrop-filter:blur(10px);border:1px solid var(--b2);border-radius:var(--r);overflow:hidden}
+.mip-hd{padding:10px 12px;border-bottom:1px solid var(--b1);font-size:10px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.06em}
+.mip-list{max-height:300px;overflow-y:auto}
+.mip-item{padding:8px 12px;border-bottom:1px solid var(--b1);cursor:pointer;transition:.15s;font-size:11px}
+.mip-item:last-child{border-bottom:none}
+.mip-item:hover{background:rgba(255,255,255,.04)}
+.mip-item.focused{background:rgba(233,30,99,.08);border-left:2px solid var(--red)}
+.mip-name{font-weight:600;margin-bottom:2px}
+.mip-meta{color:var(--t3);font-size:10px}
+
+/* Focus mode */
+.map-dim-overlay{position:absolute;inset:0;background:rgba(0,0,0,.5);z-index:400;pointer-events:none;opacity:0;transition:opacity .4s}
+.map-dim-overlay.active{opacity:1}
+
+/* ══ AI MODAL ══ */
+.ai-overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:1000;display:none;align-items:center;justify-content:center;backdrop-filter:blur(5px)}
+.ai-overlay.open{display:flex}
+.ai-modal{background:var(--card);border:1px solid var(--b2);border-radius:12px;width:660px;max-width:95vw;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 32px 80px rgba(0,0,0,.6);animation:modalIn .25s ease}
+@keyframes modalIn{from{opacity:0;transform:scale(.95) translateY(14px)}to{opacity:1;transform:none}}
+.am-hd{padding:16px 20px 14px;border-bottom:1px solid var(--b1);display:flex;align-items:center;gap:12px}
+.am-icon{width:30px;height:30px;background:linear-gradient(135deg,var(--red),#7c3aed);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+.am-title{font-size:13px;font-weight:700}
+.am-sub{font-size:10px;color:var(--t2)}
+.am-close{margin-left:auto;background:none;border:none;color:var(--t3);cursor:pointer;font-size:18px;line-height:1;padding:4px 8px;border-radius:4px;transition:.15s}
+.am-close:hover{color:var(--t1);background:var(--card2)}
+.am-inc{padding:12px 20px;background:var(--card2);border-bottom:1px solid var(--b1);display:flex;align-items:center;gap:12px;flex-shrink:0}
+.am-inc-icon{font-size:20px;flex-shrink:0}
+.am-inc-title{font-size:13px;font-weight:700;margin-bottom:2px}
+.am-inc-meta{font-size:11px;color:var(--t2)}
+.am-body{flex:1;overflow-y:auto;padding:18px 20px;display:flex;flex-direction:column;gap:14px}
+.am-sec{background:var(--card2);border:1px solid var(--b1);border-radius:var(--r);padding:13px}
+.am-sec-label{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.am-sec-label.what{color:var(--blue)}.am-sec-label.crit{color:var(--red)}.am-sec-label.rec{color:var(--green)}.am-sec-label.corr{color:var(--cyan)}.am-sec-label.pred{color:var(--amber)}
+.am-sec-text{font-size:12px;color:var(--t2);line-height:1.7}
+.am-score-row{display:flex;align-items:center;gap:12px}
+.am-score{font-size:32px;font-weight:800;font-family:var(--m)}
+.am-steps{display:flex;flex-direction:column;gap:7px}
+.am-step{display:flex;gap:9px;align-items:flex-start;background:var(--bg);border:1px solid var(--b1);border-radius:6px;padding:9px 11px}
+.am-step-n{width:18px;height:18px;border-radius:50%;background:var(--blue);color:#fff;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+.am-step-t{font-size:12px;color:var(--t2);line-height:1.6}
+.am-corr{background:rgba(6,182,212,.06);border:1px solid rgba(6,182,212,.2);border-radius:var(--r);padding:12px;font-size:12px;color:var(--t2);line-height:1.7}
+.am-pred{background:rgba(245,158,11,.07);border:1px solid rgba(245,158,11,.2);border-radius:var(--r);padding:12px;font-size:12px;color:var(--amber);line-height:1.6}
+.am-ftr{padding:12px 20px;border-top:1px solid var(--b1);display:flex;gap:8px;flex-shrink:0}
+.am-btn{padding:8px 16px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;font-family:var(--f);border:none;transition:.2s}
+.am-btn.primary{background:var(--red);color:#fff;flex:1}
+.am-btn.primary:hover{background:#c2185b}
+.am-btn.secondary{background:none;border:1px solid var(--b2);color:var(--t2)}
+.am-btn.secondary:hover{background:var(--card2);color:var(--t1)}
+.am-loading{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:50px 0;gap:14px}
+.am-spinner{width:26px;height:26px;border:2px solid var(--b2);border-top-color:var(--red);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.am-ls-steps{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.am-ls-row{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--t2)}
+.am-ls-chk{width:14px;height:14px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;flex-shrink:0}
+.am-ls-chk.done{background:var(--green);color:#000}
+.am-ls-chk.spin-s{background:none;border:1.5px solid var(--b2);border-top-color:var(--blue);animation:spin .7s linear infinite}
+.am-ls-chk.wait{background:var(--b2)}
+
+/* Leaflet dark */
+.leaflet-popup-content-wrapper{background:var(--card);border:1px solid var(--b2);color:var(--t1);border-radius:var(--r);box-shadow:0 8px 32px rgba(0,0,0,.6)}
+.leaflet-popup-tip{background:var(--card)}
+.leaflet-popup-content{margin:12px 14px;font-family:var(--f);font-size:12px}
+.popup-title{font-size:13px;font-weight:700;margin-bottom:5px;padding-bottom:6px;border-bottom:1px solid var(--b1)}
+.popup-meta{font-size:10px;color:var(--t2);margin-bottom:9px}
+.popup-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:10px}
+.popup-cell{background:var(--card2);border-radius:5px;padding:6px 8px}
+.pc-v{font-size:14px;font-weight:700;font-family:var(--m)}.pc-l{font-size:9px;color:var(--t2);margin-top:1px}
+.popup-forecast{font-size:10px;color:var(--amber);margin-bottom:8px;line-height:1.45}
+.popup-btn{width:100%;background:var(--red);color:#fff;border:none;border-radius:6px;padding:8px;font-size:11px;font-weight:700;cursor:pointer;font-family:var(--f);letter-spacing:.03em;transition:.2s}
+.popup-btn:hover{background:#c2185b}
+
+/* Markers */
+.inc-marker{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;border:2px solid rgba(255,255,255,.25);cursor:pointer;transition:opacity .4s,transform .4s;position:relative}
+.inc-marker.critical{background:var(--red);box-shadow:0 0 14px rgba(233,30,99,.6);animation:mPulse 1.4s infinite}
+.inc-marker.warning{background:var(--amber);box-shadow:0 0 10px rgba(245,158,11,.5)}
+.inc-marker.normal{background:var(--green)}
+.inc-marker.focused{transform:scale(1.6);z-index:999;animation:mFocus .7s infinite}
+.inc-marker.dimmed{opacity:.2;filter:grayscale(.8)}
+@keyframes mPulse{0%{box-shadow:0 0 0 0 rgba(233,30,99,.7)}70%{box-shadow:0 0 0 10px rgba(233,30,99,0)}100%{box-shadow:0 0 0 0 rgba(233,30,99,0)}}
+@keyframes mFocus{0%{box-shadow:0 0 0 0 rgba(233,30,99,1)}100%{box-shadow:0 0 0 22px rgba(233,30,99,0)}}
+</style>
+</head>
+<body style="display:flex;flex-direction:column;height:100vh">
+
+<!-- ══ TOPBAR ══ -->
+<div class="topbar">
+  <div class="tb-brand">
+    <div class="tb-dot"></div>
+    <div><div class="tb-name">Алматы · City Command</div><div class="tb-sub">Smart City Management · MVP</div></div>
+  </div>
+  <div class="tb-sep"></div>
+  <div class="view-tabs">
+    <button class="vt active" id="vt-dashboard" onclick="switchView('dashboard')">◧ Dashboard</button>
+    <button class="vt" id="vt-map" onclick="switchView('map')">⬡ Map</button>
+  </div>
+  <div class="tb-sep"></div>
+  <div class="tb-kpi"><span class="tl">Трафик:</span><span class="tv" id="tb-traffic" style="color:#f59e0b">83%</span></div>
+  <div class="tb-kpi"><span class="tl">AQI:</span><span class="tv" id="tb-aqi" style="color:#e91e63">142</span></div>
+  <div class="tb-kpi"><span class="tl">Энергия:</span><span class="tv" id="tb-energy" style="color:#3b82f6">2340МВт</span></div>
+  <div class="tb-kpi"><span class="tl">Вода:</span><span class="tv" id="tb-water" style="color:#10b981">94%</span></div>
+  <div class="tb-space"></div>
+  <div class="live-pill"><div class="ldot"></div>LIVE</div>
+  <div class="tb-clock" id="clock">--:--:--</div>
+  <div class="tb-alerts" id="alertCount" onclick="switchView('map')">2 ALERT</div>
+</div>
+
+<!-- ══ CRITICAL BANNER ══ -->
+<div class="crit-bar" id="critBar">
+  <span class="crit-icon">⚠</span>
+  <span class="crit-label">CRITICAL ALERT</span>
+  <span class="crit-txt">Пр. Аль-Фараби перегружен</span>
+  <span class="crit-pill">83%</span>
+  <span class="crit-txt" style="margin-left:6px">· PM2.5 = 147 мкг/м³ в Алматы-1 (норма ×1.47)</span>
+  <span class="crit-sp"></span>
+  <span class="crit-time" id="critTime">--:--</span>
+  <button class="crit-x" onclick="document.getElementById('critBar').style.display='none'">✕</button>
+</div>
+
+<!-- ══ VIEW CONTAINER ══ -->
+<div class="view-container">
+
+  <!-- ░░░ DASHBOARD VIEW ░░░ -->
+  <div class="main-view active" id="view-dashboard">
+    <div class="shell">
+
+      <!-- LEFT SIDEBAR -->
+      <div class="lsb">
+        <div class="lsb-logo"><div class="lsb-logo-city">Алматы 2025</div><div class="lsb-logo-sub">Control Center</div></div>
+        <div class="lsb-section">Направления</div>
+        <div class="nav-item active" data-sec="all" onclick="setNav(this,'all')"><span class="ni-icon">🌐</span><span class="ni-label">Обзор города</span></div>
+        <div class="nav-item" data-sec="transport" onclick="setNav(this,'transport')"><span class="ni-icon">🚦</span><span class="ni-label">Транспорт</span><span class="nav-badge nb-r" id="nav-traffic-val">83%</span></div>
+        <div class="nav-item" data-sec="ecology" onclick="setNav(this,'ecology')"><span class="ni-icon">🌿</span><span class="ni-label">Экология</span><span class="nav-badge nb-r" id="nav-aqi-val">AQI 142</span></div>
+        <div class="nav-item" data-sec="safety" onclick="setNav(this,'safety')"><span class="ni-icon">🛡</span><span class="ni-label">Безопасность</span><span class="nav-badge nb-g">−8%</span></div>
+        <div class="nav-item" data-sec="housing" onclick="setNav(this,'housing')"><span class="ni-icon">🏗</span><span class="ni-label">ЖКХ</span><span class="nav-badge nb-a">91%</span></div>
+
+        <div class="lsb-section" style="margin-top:8px">Аномалии сейчас</div>
+        <div class="anomaly-block">
+          <div class="ab-title">⚡ Активных: 3</div>
+          <div class="ab-item"><div class="ab-dot" style="background:var(--red)"></div><div class="ab-text">PM2.5 ×1.47 нормы — Алматы-1</div><div class="ab-time">08:55</div></div>
+          <div class="ab-item"><div class="ab-dot" style="background:var(--red)"></div><div class="ab-text">Пробка Аль-Фараби 83%</div><div class="ab-time">09:14</div></div>
+          <div class="ab-item"><div class="ab-dot" style="background:var(--amber)"></div><div class="ab-text">Давление трубопровода ↓65%</div><div class="ab-time">10:32</div></div>
+        </div>
+
+        <div class="lsb-section">Прогноз AI</div>
+        <div class="forecast-block">
+          <div class="fb-title">◆ Следующие 2–4 ч</div>
+          <div class="fb-text">Трафик достигнет <span style="color:var(--red)">95%</span> к 18:00. PM2.5 вырастет до <span style="color:var(--red)">~180 мкг/м³</span> без мер.</div>
+          <div class="fb-tag">🔮 Прогноз ИИ активен</div>
+        </div>
+
+        <div class="lsb-section" style="margin-top:4px">Системы</div>
+        <div style="padding:4px 0 12px">
+          <div class="sys-row" style="padding:3px 12px"><div class="sys-dot" style="background:var(--green)"></div><div class="sys-label">Датчики воздуха</div><div class="sys-up">99.2%</div></div>
+          <div class="sys-row" style="padding:3px 12px"><div class="sys-dot" style="background:var(--green)"></div><div class="sys-label">Камеры трафика</div><div class="sys-up">97.8%</div></div>
+          <div class="sys-row" style="padding:3px 12px"><div class="sys-dot" style="background:var(--amber);animation:glow 1.5s infinite"></div><div class="sys-label">АСКУЭ</div><div class="sys-up">94.1%</div></div>
+          <div class="sys-row" style="padding:3px 12px"><div class="sys-dot" style="background:var(--green)"></div><div class="sys-label">ЖКХ-монитор</div><div class="sys-up">98.5%</div></div>
+        </div>
+      </div>
+
+      <!-- CENTER -->
+      <div class="center">
+        <div class="sec-tabs-bar">
+          <button class="sec-btn active" id="sb-all" onclick="setSec(this,'all')">Все</button>
+          <button class="sec-btn" id="sb-transport" onclick="setSec(this,'transport')">🚦 Транспорт</button>
+          <button class="sec-btn" id="sb-ecology" onclick="setSec(this,'ecology')">🌿 Экология</button>
+          <button class="sec-btn" id="sb-safety" onclick="setSec(this,'safety')">🛡 Безопасность</button>
+          <button class="sec-btn" id="sb-housing" onclick="setSec(this,'housing')">🏗 ЖКХ</button>
+          <div style="flex:1"></div>
+          <div style="font-size:10px;color:var(--t3);padding-bottom:8px">Обновление каждые 3 сек</div>
+        </div>
+
+        <div class="sec-area">
+
+          <!-- ═ ALL ═ -->
+          <div class="sec-view active" id="sv-all">
+            <div class="kpi-row cols4" id="kpiGrid-all"></div>
+            <div class="charts-row cols3">
+              <div class="chart-card">
+                <div class="cc-hd"><span class="cc-title">Экология · PM2.5</span><span class="cc-badge" style="background:var(--red-d);color:var(--red);border:1px solid var(--red-b)" id="ecoBadge">ПРЕВЫШЕНИЕ</span></div>
+                <div class="cw"><canvas id="ecoChart"></canvas></div>
+              </div>
+              <div class="chart-card">
+                <div class="cc-hd"><span class="cc-title">Трафик · Загрузка %</span><span class="cc-badge" style="background:var(--red-d);color:var(--red);border:1px solid var(--red-b)">ПРОБКИ</span></div>
+                <div class="cw"><canvas id="trafficChart"></canvas></div>
+              </div>
+              <div class="chart-card">
+                <div class="cc-hd"><span class="cc-title">ЖКХ · Нагрузка %</span><span class="cc-badge" style="background:var(--green-d);color:var(--green);border:1px solid rgba(16,185,129,.3)">НОРМА</span></div>
+                <div class="cw"><canvas id="utilityChart"></canvas></div>
+              </div>
+            </div>
+            <div class="bottom-row">
+              <div class="chart-card">
+                <div class="cc-hd"><span class="cc-title">Ресурсы городских систем</span></div>
+                <div style="display:flex;gap:14px;align-items:center">
+                  <div style="position:relative;width:78px;height:78px;flex-shrink:0">
+                    <canvas id="resourceDonut"></canvas>
+                    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">
+                      <div style="font-size:15px;font-weight:700;font-family:var(--m)">78%</div>
+                      <div style="font-size:9px;color:var(--t3)">нагрузка</div>
+                    </div>
+                  </div>
+                  <div id="resourceLegend" style="flex:1"></div>
+                </div>
+              </div>
+              <div class="chart-card">
+                <div class="cc-hd"><span class="cc-title">Безопасность · Сутки</span></div>
+                <div id="safetyStats"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ═ TRANSPORT ═ -->
+          <div class="sec-view" id="sv-transport">
+            <div class="kpi-row cols2" id="kpiGrid-transport"></div>
+            <div class="charts-row cols1">
+              <div class="chart-card">
+                <div class="cc-hd"><span class="cc-title">Загрузка дорог — почасовая динамика</span><span class="cc-badge" style="background:var(--red-d);color:var(--red);border:1px solid var(--red-b)">ПРОБКИ</span></div>
+                <div class="cw-lg"><canvas id="trafficChart2"></canvas></div>
+              </div>
+            </div>
+            <div class="charts-row cols2">
+              <div class="chart-card">
+                <div class="cc-hd"><span class="cc-title">Загрузка по районам</span></div>
+                <div id="districtBars"></div>
+              </div>
+              <div class="chart-card">
+                <div class="cc-hd"><span class="cc-title">Статус маршрутов</span></div>
+                <div id="routeTable"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ═ ECOLOGY ═ -->
+          <div class="sec-view" id="sv-ecology">
+            <div class="kpi-row cols2" id="kpiGrid-ecology"></div>
+            <div class="charts-row cols1">
+              <div class="chart-card">
+                <div class="cc-hd"><span class="cc-title">PM2.5 · Динамика за сутки</span><span class="cc-badge" style="background:var(--red-d);color:var(--red);border:1px solid var(--red-b)">ПРЕВЫШЕНИЕ</span></div>
+                <div class="cw-lg"><canvas id="ecoChart2"></canvas></div>
+              </div>
+            </div>
+            <div class="charts-row cols2">
+              <div class="chart-card">
+                <div class="cc-hd"><span class="cc-title">AQI по районам</span></div>
+                <div id="aqiBars"></div>
+              </div>
+              <div class="chart-card">
+                <div class="cc-hd"><span class="cc-title">Загрязнители</span></div>
+                <div id="pollutants"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ═ SAFETY ═ -->
+          <div class="sec-view" id="sv-safety">
+            <div class="kpi-row cols4" id="kpiGrid-safety"></div>
+            <div class="charts-row cols2">
+              <div class="chart-card">
+                <div class="cc-hd"><span class="cc-title">Инциденты — 7 дней</span></div>
+                <div class="cw-lg"><canvas id="safetyChart"></canvas></div>
+              </div>
+              <div class="chart-card">
+                <div class="cc-hd"><span class="cc-title">Лента событий</span></div>
+                <div id="eventFeed"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ═ HOUSING ═ -->
+          <div class="sec-view" id="sv-housing">
+            <div class="kpi-row cols2" id="kpiGrid-housing"></div>
+            <div class="charts-row cols1">
+              <div class="chart-card">
+                <div class="cc-hd"><span class="cc-title">Аварийные заявки — 7 дней</span><span class="cc-badge" style="background:var(--amber-d);color:var(--amber);border:1px solid rgba(245,158,11,.3)">12 ОТКРЫТО</span></div>
+                <div class="cw-lg"><canvas id="housingChart"></canvas></div>
+              </div>
+            </div>
+            <div class="charts-row cols2">
+              <div class="chart-card">
+                <div class="cc-hd"><span class="cc-title">Водоснабжение по районам</span></div>
+                <div id="waterBars"></div>
+              </div>
+              <div class="chart-card">
+                <div class="cc-hd"><span class="cc-title">Состояние сетей</span></div>
+                <div id="networkStatus"></div>
+              </div>
+            </div>
+          </div>
+
+        </div><!-- /sec-area -->
+      </div><!-- /center -->
+
+      <!-- RIGHT SIDEBAR -->
+      <div class="rsb">
+        <div class="rsb-hd">
+          <div class="rsb-title" id="rsb-title">Активные инциденты</div>
+          <div class="rsb-count" id="incCount">2 КРИТ.</div>
+        </div>
+        <div class="inc-list" id="incList"></div>
+        <div class="rsb-sys">
+          <div class="rsb-sys-title">Мониторинг систем</div>
+          <div class="sys-row"><div class="sys-dot" style="background:var(--green)"></div><div class="sys-label">Датчики воздуха</div><div class="sys-up">99.2%</div></div>
+          <div class="sys-row"><div class="sys-dot" style="background:var(--green)"></div><div class="sys-label">Камеры трафика</div><div class="sys-up">97.8%</div></div>
+          <div class="sys-row"><div class="sys-dot" style="background:var(--amber);animation:glow 1.5s infinite"></div><div class="sys-label">АСКУЭ (энергия)</div><div class="sys-up">94.1%</div></div>
+          <div class="sys-row"><div class="sys-dot" style="background:var(--green)"></div><div class="sys-label">ЖКХ-мониторинг</div><div class="sys-up">98.5%</div></div>
+        </div>
+      </div>
+
+    </div><!-- /shell -->
+  </div><!-- /view-dashboard -->
+
+  <!-- ░░░ MAP VIEW ░░░ -->
+  <div class="main-view" id="view-map" style="flex-direction:column">
+    <div id="map-view-inner">
+      <div id="leaflet-map"></div>
+      <div class="map-dim-overlay" id="mapDimOverlay"></div>
+      <div class="map-chip-tl">
+        <div class="mchip"><div class="ldot"></div><b id="mapIncCount" style="color:var(--red)">2</b><span>критических инцидента</span></div>
+        <div class="mchip"><span>AQI:</span><b id="mapAqi" style="color:var(--red)">142</b><span style="font-size:10px;color:var(--t3)">нездоровый</span></div>
+        <div class="mchip" id="focusChip" style="display:none;border-color:rgba(233,30,99,.4)">
+          <span style="color:var(--red)">◉ Фокус:</span><b id="focusName" style="color:var(--t1)">—</b>
+          <button onclick="clearFocus()" style="background:none;border:none;color:var(--t3);cursor:pointer;font-size:12px;padding:0 2px">✕</button>
+        </div>
+      </div>
+      <div class="map-legend-br">
+        <div style="font-size:9px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Статус маркеров</div>
+        <div class="leg-row"><div class="leg-dot" style="background:var(--red)"></div>Критично (&gt;80%)</div>
+        <div class="leg-row"><div class="leg-dot" style="background:var(--amber)"></div>Внимание (60–80%)</div>
+        <div class="leg-row"><div class="leg-dot" style="background:var(--green)"></div>Норма (&lt;60%)</div>
+      </div>
+      <div class="map-inc-panel">
+        <div class="mip-hd">Все инциденты</div>
+        <div class="mip-list" id="mapIncList"></div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /view-container -->
+
+<!-- ══ AI MODAL ══ -->
+<div class="ai-overlay" id="aiOverlay" onclick="if(event.target===this)closeAI()">
+  <div class="ai-modal">
+    <div class="am-hd">
+      <div class="am-icon">✦</div>
+      <div><div class="am-title">AI Strategic Advisor</div><div class="am-sub">Smart City Intelligence · Almaty</div></div>
+      <button class="am-close" onclick="closeAI()">✕</button>
+    </div>
+    <div class="am-inc" id="amInc"></div>
+    <div class="am-body" id="amBody"></div>
+    <div class="am-ftr">
+      <button class="am-btn primary" onclick="closeAI()">Принять к сведению</button>
+      <button class="am-btn secondary" id="amMapBtn">🗺 Показать на карте</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════
+// DATA
+// ══════════════════════════════════════════════════════
+const D = {
+  kpi:[
+    {id:'aqi',    label:'Качество воздуха', value:142, unit:'AQI', delta:'+18%',trend:'up',  color:'#e91e63',threshold:100,section:'ecology'},
+    {id:'traffic',label:'Трафик (загрузка)',value:83,  unit:'%',  delta:'+12%',trend:'up',  color:'#f97316',threshold:80, section:'transport'},
+    {id:'energy', label:'Энергопотребление',value:2340,unit:'МВт',delta:'-2%', trend:'down',color:'#3b82f6',threshold:2800,section:'all'},
+    {id:'water',  label:'Водоснабжение',    value:94,  unit:'%',  delta:'0%',  trend:'neutral',color:'#10b981',threshold:90,section:'housing'},
+  ],
+  incidents:[
+    {id:'inc-001',title:'Критическая пробка — пр. Аль-Фараби',category:'Транспорт',section:'transport',severity:'critical',lat:43.2220,lng:76.8512,district:'Бостандык',time:'09:14',value:83,threshold:80,unit:'% загрузки',sparkData:[55,60,62,68,72,75,78,80,82,83],forecast:'Прогноз ИИ: через 2 ч загрузка достигнет 95%',emoji:'🚗'},
+    {id:'inc-002',title:'Превышение PM2.5 — Алматы-1',category:'Экология',section:'ecology',severity:'critical',lat:43.2480,lng:76.9354,district:'Алматы-1',time:'08:55',value:147,threshold:100,unit:'мкг/м³',sparkData:[80,90,100,112,120,130,135,140,145,147],forecast:'Прогноз ИИ: через 3 ч возможен смог',emoji:'☁️'},
+    {id:'inc-003',title:'Авария трубопровода — ул. Розыбакиева',category:'ЖКХ',section:'housing',severity:'warning',lat:43.2355,lng:76.9150,district:'Медеу',time:'10:32',value:65,threshold:75,unit:'% давления',sparkData:[75,74,72,70,68,67,66,65,65,65],forecast:'Прогноз ИИ: давление продолжит падать',emoji:'🔧'},
+    {id:'inc-004',title:'Задержка автобусов маршр. 37, 45',category:'Транспорт',section:'transport',severity:'warning',lat:43.2570,lng:76.9300,district:'Турксиб',time:'09:48',value:22,threshold:10,unit:'мин задержки',sparkData:[5,7,8,10,12,15,17,19,21,22],forecast:'Прогноз ИИ: нормализация к 13:00',emoji:'🚌'},
+    {id:'inc-005',title:'Отключение освещения — пр. Назарбаева',category:'ЖКХ',section:'housing',severity:'warning',lat:43.2390,lng:76.9100,district:'Алмалы',time:'11:05',value:0,threshold:100,unit:'% исправности',sparkData:[100,100,100,95,80,60,40,20,5,0],forecast:'Прогноз ИИ: восстановление через 4 ч',emoji:'💡'},
+  ],
+  ecology:{labels:['06:00','07:00','08:00','09:00','10:00','11:00','12:00'],pm25:[72,78,92,115,128,138,147]},
+  traffic:{labels:['06:00','07:00','08:00','09:00','10:00','11:00','12:00'],values:[35,52,68,79,83,80,75]},
+  utility:{labels:['06:00','07:00','08:00','09:00','10:00','11:00','12:00'],values:[62,68,72,70,74,71,69]},
+  resources:[{label:'Транспорт',value:83,color:'#f97316'},{label:'Экология',value:78,color:'#e91e63'},{label:'ЖКХ',value:69,color:'#3b82f6'},{label:'Безопасность',value:91,color:'#10b981'}],
+};
+
+const AI_DB = {
+  'inc-001':{what:'На проспекте Аль-Фараби зафиксирована критическая транспортная перегрузка. Загрузка дорожной сети составляет 83% от пропускной способности — выше порогового значения в 80%. Причина: совпадение пиковой нагрузки с ДТП у развязки Навои.',critical:9,criticalText:'Критический уровень. Заторы распространяются на смежные улицы. Без вмешательства через 2 часа загрузка достигнет 95%.',steps:['Активировать адаптивное управление светофорами на пр. Аль-Фараби — увеличить зелёную фазу на 40%.','Перенаправить маршруты 37, 45, 78 через параллельную ул. Тимирязева — уведомить через мобильное приложение.','Направить 3 экипажа ДПС для ручного регулирования у пересечения с ул. Навои.'],correlation:'Рост трафика на 12% за 2 ч коррелирует с повышением PM2.5 на 15 мкг/м³ в районе Бостандык. Устранение пробки снизит выбросы CO₂ на ~8%.'},
+  'inc-002':{what:'Уровень PM2.5 в районе Алматы-1 достиг 147 мкг/м³ — превышение нормы ВОЗ (100 мкг/м³) на 47%. Наблюдается устойчивый тренд роста с 08:00.',critical:8,criticalText:'Высокий уровень опасности для здоровья. Особый риск для детей и людей с заболеваниями дыхательных путей. При сохранении тренда через 3 ч — режим экологической тревоги.',steps:['Выпустить экстренное уведомление для жителей Алматы-1 — ограничить пребывание на улице.','Инициировать проверку промышленных объектов в радиусе 3 км — возможный источник выбросов.','Направить мобильную экологическую лабораторию для уточнения состава загрязнений.'],correlation:'Высокая загрузка дорог (+18% к норме) вносит дополнительные 22–28% в рост PM2.5. Снижение трафика улучшит экологическую ситуацию.'},
+  'inc-003':{what:'Аварийное снижение давления в трубопроводе на ул. Розыбакиева. Текущее давление 65% от нормы. Предположительная утечка в районе дома №42.',critical:6,criticalText:'Средний уровень критичности. Под угрозой отключения 1 200 абонентов в квартале.',steps:['Направить аварийную бригаду КазВодоканала на ул. Розыбакиева, д.42 — время прибытия: 25 минут.','Предупредить жителей кварталов Д42–Д47 о временном снижении напора воды через SMS.','Активировать резервную насосную станцию №3 для поддержания давления в сети.'],correlation:'Авария приходится на трубопровод 1982 года постройки — входит в реестр приоритетного капремонта 2025 г.'},
+  'inc-004':{what:'Автобусы маршрутов 37 и 45 в Турксибском районе имеют среднее опоздание 22 минуты. Причина — переполненность дорог из-за смещения потока с пр. Аль-Фараби.',critical:5,criticalText:'Умеренный уровень критичности. Затрагивает ~3 500 пассажиров в час пик.',steps:['Временно вывести 4 дополнительных автобуса маршрута 37.','Обновить расписание в мобильном приложении Almaty Bus — указать задержки.','Скоординировать с ДПС приоритетный проезд в выделенных полосах на ул. Суюнбая.'],correlation:'Инцидент напрямую вызван пробкой на пр. Аль-Фараби (инцидент #001). Решение транспортной проблемы нормализует задержки.'},
+  'inc-005':{what:'Полное отключение уличного освещения на участке пр. Назарбаева. Причина: повреждение кабельной линии 10 кВ.',critical:5,criticalText:'Умеренный уровень. Основной риск — снижение безопасности на дорогах. Ожидаемое время восстановления: 4–6 часов.',steps:['Установить временное освещение (мобильные генераторы) у пешеходных переходов.','Направить бригаду Горэлектросети для диагностики и ремонта кабельного узла.','Выставить 2 поста ДПС для регулирования движения на нерабочих переходах.'],correlation:'Второй инцидент с инфраструктурой за 24 ч. Совместно с аварией трубопровода указывает на системную изношенность коммуникаций.'},
+};
+
+let charts={}, leafletMap=null, mapMarkers=[], focusedId=null, currentView='dashboard', currentSec='all';
+const sectionInited={};
+
+// ══════════════════════════════════════════════════════
+// CLOCK
+// ══════════════════════════════════════════════════════
+function tick(){
+  const n=new Date();
+  document.getElementById('clock').textContent=n.toLocaleTimeString('ru-KZ',{hour12:false});
+  document.getElementById('critTime').textContent=n.toLocaleTimeString('ru-KZ',{hour:'2-digit',minute:'2-digit',hour12:false});
+}
+setInterval(tick,1000); tick();
+
+// ══════════════════════════════════════════════════════
+// VIEW SWITCH (Dashboard ↔ Map)
+// ══════════════════════════════════════════════════════
+function switchView(v){
+  if(currentView===v) return;
+  currentView=v;
+  ['dashboard','map'].forEach(id=>{
+    const el=document.getElementById('view-'+id);
+    const btn=document.getElementById('vt-'+id);
+    if(id===v){
+      el.classList.add('active');
+      btn.classList.add('active');
+    } else {
+      el.classList.remove('active');
+      btn.classList.remove('active');
+    }
+  });
+  if(v==='map'){
+    if(!leafletMap){
+      // Must wait for element to be visible before init
+      setTimeout(initMap, 100);
+    } else {
+      setTimeout(()=>leafletMap.invalidateSize(),350);
+    }
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// SECTION FILTER — fully wired, updates KPIs + charts + incidents
+// ══════════════════════════════════════════════════════
+function setSec(btnEl, sec){
+  currentSec=sec;
+  // Tab buttons
+  document.querySelectorAll('.sec-btn').forEach(b=>b.classList.remove('active'));
+  if(btnEl) btnEl.classList.add('active');
+  // Section views
+  document.querySelectorAll('.sec-view').forEach(v=>v.classList.remove('active'));
+  const target=document.getElementById('sv-'+sec);
+  if(target) target.classList.add('active');
+  // Filter right-panel incidents
+  filterIncidents(sec);
+  // Sync left nav
+  document.querySelectorAll('.nav-item').forEach(n=>{
+    n.classList.toggle('active', n.dataset.sec===sec);
+  });
+  // RSB title
+  const names={all:'Все инциденты',transport:'Транспорт',ecology:'Экология',safety:'Безопасность',housing:'ЖКХ'};
+  document.getElementById('rsb-title').textContent=names[sec]||'Инциденты';
+  // Lazy init section charts
+  initSectionCharts(sec);
+}
+
+function setNav(navEl, sec){
+  // Sync nav active state
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  navEl.classList.add('active');
+  // Sync tab buttons
+  const sbId='sb-'+sec;
+  setSec(document.getElementById(sbId), sec);
+}
+
+function filterIncidents(sec){
+  document.querySelectorAll('#incList .inc').forEach(el=>{
+    const show = sec==='all' || el.dataset.section===sec;
+    el.classList.toggle('hidden-inc', !show);
+  });
+  const visible=D.incidents.filter(i=>sec==='all'||i.section===sec);
+  const crit=visible.filter(i=>i.severity==='critical').length;
+  document.getElementById('incCount').textContent=crit>0?crit+' КРИТ.':visible.length+' ВСЕ';
+}
+
+// ══════════════════════════════════════════════════════
+// KPI
+// ══════════════════════════════════════════════════════
+function kpiCard(k){
+  const anom=k.trend==='up'&&k.value>k.threshold;
+  const dc=k.trend==='up'?'up':k.trend==='down'?'down':'neutral';
+  return `<div class="kpi ${anom?'anomaly':''}" style="--kc:${k.color}" onclick="openIncByKPI('${k.id}')">
+    <div class="kpi-label">${k.label}</div>
+    <div><span class="kpi-val">${k.value}</span><span style="font-size:11px;color:var(--t2);margin-left:2px">${k.unit}</span></div>
+    <div class="kpi-delta ${dc}">${k.delta} за 2ч ${anom?'⚠️':'↗'}</div>
+    ${anom?`<div class="kpi-pred">◆ Аномалия — порог ${k.threshold}${k.unit}</div>`:''}
+  </div>`;
+}
+
+function renderKPIs(){
+  const ga=document.getElementById('kpiGrid-all');
+  if(ga) ga.innerHTML=D.kpi.map(kpiCard).join('');
+  const gt=document.getElementById('kpiGrid-transport');
+  if(gt) gt.innerHTML=D.kpi.filter(k=>k.id==='traffic'||k.id==='water').map(kpiCard).join('');
+  const ge=document.getElementById('kpiGrid-ecology');
+  if(ge) ge.innerHTML=D.kpi.filter(k=>k.id==='aqi'||k.id==='energy').map(kpiCard).join('');
+  const gs=document.getElementById('kpiGrid-safety');
+  if(gs) gs.innerHTML=[
+    {id:'incidents',label:'Инциденты за сутки',value:23,unit:'',delta:'-8%',trend:'down',color:'#10b981',threshold:999,section:'safety'},
+    {id:'dtp',label:'ДТП за 24ч',value:4,unit:'инц.',delta:'+1',trend:'up',color:'#e91e63',threshold:3,section:'safety'},
+    {id:'patrol',label:'Патрули онлайн',value:128,unit:'ед.',delta:'0%',trend:'neutral',color:'#3b82f6',threshold:999,section:'safety'},
+    {id:'cams',label:'Камеры активны',value:94,unit:'%',delta:'0%',trend:'neutral',color:'#10b981',threshold:90,section:'safety'},
+  ].map(kpiCard).join('');
+  const gh=document.getElementById('kpiGrid-housing');
+  if(gh) gh.innerHTML=[
+    {id:'readiness',label:'Готовность ЖКХ',value:91,unit:'%',delta:'-1%',trend:'up',color:'#10b981',threshold:90,section:'housing'},
+    {id:'tickets',label:'Аварийных заявок',value:12,unit:'',delta:'+2',trend:'up',color:'#e91e63',threshold:10,section:'housing'},
+  ].map(kpiCard).join('');
+
+  // Topbar live values
+  document.getElementById('tb-traffic').textContent=D.kpi.find(k=>k.id==='traffic').value+'%';
+  document.getElementById('tb-aqi').textContent=D.kpi.find(k=>k.id==='aqi').value;
+  document.getElementById('tb-energy').textContent=D.kpi.find(k=>k.id==='energy').value+'МВт';
+  document.getElementById('tb-water').textContent=D.kpi.find(k=>k.id==='water').value+'%';
+  const mapAqiEl=document.getElementById('mapAqi');
+  if(mapAqiEl) mapAqiEl.textContent=D.kpi.find(k=>k.id==='aqi').value;
+  document.getElementById('nav-traffic-val').textContent=D.kpi.find(k=>k.id==='traffic').value+'%';
+  document.getElementById('nav-aqi-val').textContent='AQI '+D.kpi.find(k=>k.id==='aqi').value;
+}
+
+function openIncByKPI(id){const m={aqi:'inc-002',traffic:'inc-001'};if(m[id])openAI(m[id]);}
+
+// ══════════════════════════════════════════════════════
+// RIGHT PANEL INCIDENTS
+// ══════════════════════════════════════════════════════
+function renderIncList(){
+  const crit=D.incidents.filter(i=>i.severity==='critical').length;
+  document.getElementById('incCount').textContent=crit+' КРИТ.';
+  document.getElementById('alertCount').textContent=crit+' ALERT';
+  document.getElementById('incList').innerHTML=D.incidents.map(inc=>`
+    <div class="inc ${inc.severity}" data-section="${inc.section}" onclick="handleIncClick('${inc.id}')">
+      <div class="inc-top">
+        <div class="inc-emoji">${inc.emoji}</div>
+        <div class="inc-title">${inc.title}</div>
+        <div class="inc-sev ${inc.severity==='critical'?'is-c':'is-w'}">${inc.severity==='critical'?'КРИТ':'ВНИМАНИЕ'}</div>
+      </div>
+      <div class="inc-cat">${inc.category}</div>
+      <div class="inc-val">Значение: <b style="color:${inc.severity==='critical'?'var(--red)':'var(--amber)'}">${inc.value} ${inc.unit}</b> <span style="color:var(--t3)">/ норма ${inc.threshold}</span></div>
+      <div class="inc-spark"><canvas id="spark-${inc.id}" height="28"></canvas></div>
+      <div class="inc-forecast">${inc.forecast}</div>
+      <div class="inc-meta">
+        <span class="inc-loc">📍 ${inc.district}</span>
+        <span class="inc-time">${inc.time}</span>
+      </div>
+    </div>`).join('');
+  setTimeout(()=>D.incidents.forEach(i=>drawSpark(i)),80);
+}
+
+// Click incident in right panel → open AI modal
+function handleIncClick(id){
+  openAI(id);
+}
+
+function drawSpark(inc){
+  const c=document.getElementById('spark-'+inc.id);if(!c)return;
+  if(charts['sp-'+inc.id]){charts['sp-'+inc.id].destroy();}
+  const col=inc.severity==='critical'?'#e91e63':'#f59e0b';
+  charts['sp-'+inc.id]=new Chart(c,{type:'line',data:{labels:inc.sparkData.map((_,i)=>i),datasets:[{data:inc.sparkData,borderColor:col,backgroundColor:col+'18',borderWidth:1.5,fill:true,tension:.4,pointRadius:0}]},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false},tooltip:{enabled:false}},scales:{x:{display:false},y:{display:false}}}});
+}
+
+// ══════════════════════════════════════════════════════
+// CHART HELPERS
+// ══════════════════════════════════════════════════════
+const GX={ticks:{color:'#4a5568',font:{size:10}},grid:{color:'rgba(255,255,255,.04)'}};
+const GY={ticks:{color:'#4a5568',font:{size:10}},grid:{color:'rgba(255,255,255,.04)'}};
+
+function mkLine(id,labels,datasets,yOpts={}){
+  if(charts[id])charts[id].destroy();
+  const c=document.getElementById(id);if(!c)return;
+  charts[id]=new Chart(c,{type:'line',data:{labels,datasets},options:{responsive:true,maintainAspectRatio:false,animation:{duration:400},plugins:{legend:{display:datasets.length>1,labels:{color:'#4a5568',font:{size:10},boxWidth:10,padding:8}}},scales:{x:GX,y:{...GY,...yOpts}}}});
+}
+function mkBar(id,labels,datasets,stacked=false){
+  if(charts[id])charts[id].destroy();
+  const c=document.getElementById(id);if(!c)return;
+  charts[id]=new Chart(c,{type:'bar',data:{labels,datasets},options:{responsive:true,maintainAspectRatio:false,animation:{duration:400},plugins:{legend:{display:datasets.length>1,labels:{color:'#4a5568',font:{size:10},boxWidth:10,padding:8}}},scales:{x:{...GX,stacked},y:{...GY,stacked}}}});
+}
+
+// ══════════════════════════════════════════════════════
+// MAIN CHARTS (All section)
+// ══════════════════════════════════════════════════════
+function renderMainCharts(){
+  mkLine('ecoChart',D.ecology.labels,[{label:'PM2.5',data:D.ecology.pm25,borderColor:'#e91e63',backgroundColor:'rgba(233,30,99,.1)',borderWidth:2,fill:true,tension:.4,pointRadius:2,pointBackgroundColor:'#e91e63'}]);
+  mkBar('trafficChart',D.traffic.labels,[{label:'Загрузка %',data:D.traffic.values,backgroundColor:D.traffic.values.map(v=>v>80?'rgba(233,30,99,.7)':'rgba(59,130,246,.5)'),borderRadius:3}]);
+  mkLine('utilityChart',D.utility.labels,[{label:'Нагрузка %',data:D.utility.values,borderColor:'#3b82f6',backgroundColor:'rgba(59,130,246,.1)',borderWidth:2,fill:true,tension:.4,pointRadius:2,pointBackgroundColor:'#3b82f6'}],{min:50,max:100});
+
+  if(charts.donut)charts.donut.destroy();
+  const dc=document.getElementById('resourceDonut');
+  if(dc)charts.donut=new Chart(dc,{type:'doughnut',data:{datasets:[{data:D.resources.map(r=>r.value),backgroundColor:D.resources.map(r=>r.color+'aa'),borderColor:D.resources.map(r=>r.color),borderWidth:1.5}]},options:{responsive:true,maintainAspectRatio:false,cutout:'68%',plugins:{legend:{display:false},tooltip:{enabled:false}},animation:{duration:400}}});
+
+  const rl=document.getElementById('resourceLegend');
+  if(rl)rl.innerHTML=D.resources.map(r=>`<div style="display:flex;align-items:center;gap:6px;margin-bottom:5px"><div style="width:6px;height:6px;border-radius:50%;background:${r.color};flex-shrink:0"></div><span style="font-size:11px;color:var(--t2);flex:1">${r.label}</span><span style="font-size:11px;font-family:var(--m);font-weight:600">${r.value}%</span></div><div style="height:3px;background:var(--b1);border-radius:2px;margin-bottom:5px;overflow:hidden"><div style="height:100%;width:${r.value}%;background:${r.color};border-radius:2px"></div></div>`).join('');
+
+  const ss=document.getElementById('safetyStats');
+  if(ss)ss.innerHTML=[{label:'ДТП за 24ч',value:4,unit:'инц.'},{label:'Патрули онлайн',value:128,unit:'ед.'},{label:'Вызовы 102',value:47,unit:'за 1ч'},{label:'Камеры активны',value:'94',unit:'%'}].map(s=>`<div style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--b1)"><span style="font-size:11px;color:var(--t2)">${s.label}</span><span style="font-size:12px;font-weight:600;font-family:var(--m)">${s.value} <span style="font-size:10px;color:var(--t3)">${s.unit}</span></span></div>`).join('');
+}
+
+// ══════════════════════════════════════════════════════
+// SECTION-SPECIFIC CHARTS (lazy init)
+// ══════════════════════════════════════════════════════
+function initSectionCharts(sec){
+  if(sectionInited[sec]) return;
+  sectionInited[sec]=true;
+  if(sec==='transport'){
+    mkBar('trafficChart2',D.traffic.labels,[{label:'Загрузка %',data:D.traffic.values,backgroundColor:D.traffic.values.map(v=>v>80?'rgba(233,30,99,.7)':'rgba(59,130,246,.5)'),borderRadius:4}]);
+    const db=document.getElementById('districtBars');
+    if(db)db.innerHTML=[{n:'Алмалинский',v:88,c:'#e91e63'},{n:'Бостандык',v:74,c:'#f59e0b'},{n:'Медеу',v:61,c:'#f59e0b'},{n:'Жетысу',v:52,c:'#10b981'},{n:'Наурыз',v:45,c:'#10b981'}].map(d=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:7px"><div style="width:90px;font-size:10px;color:var(--t2)">${d.n}</div><div style="flex:1;height:5px;background:var(--b1);border-radius:3px;overflow:hidden"><div style="height:100%;width:${d.v}%;background:${d.c};border-radius:3px"></div></div><div style="font-size:11px;font-weight:700;width:30px;text-align:right;color:${d.c}">${d.v}%</div></div>`).join('');
+    const rt=document.getElementById('routeTable');
+    if(rt)rt.innerHTML=`<table style="width:100%;border-collapse:collapse;font-size:11px">
+      <tr style="border-bottom:1px solid var(--b1)"><th style="text-align:left;padding:5px 4px;font-size:10px;color:var(--t3)">Маршрут</th><th style="padding:5px 4px;font-size:10px;color:var(--t3)">Задержка</th><th style="padding:5px 4px;font-size:10px;color:var(--t3)">Статус</th></tr>
+      ${[['Авт. №37','22 мин','var(--red)'],['Авт. №45','22 мин','var(--red)'],['Авт. №28','7 мин','var(--amber)'],['Авт. №12','0','var(--green)'],['Авт. №67','0','var(--green)']].map(([r,d,c])=>`<tr style="border-bottom:1px solid var(--b1)"><td style="padding:6px 4px;color:var(--t2)">${r}</td><td style="padding:6px 4px;text-align:center;font-family:var(--m);font-weight:600;color:${c}">${d}</td><td style="padding:6px 4px;text-align:center;font-size:10px;font-weight:700;color:${c}">${d==='0'?'НОРМА':'ЗАДЕРЖКА'}</td></tr>`).join('')}
+    </table>`;
+  }
+  if(sec==='ecology'){
+    mkLine('ecoChart2',D.ecology.labels,[
+      {label:'PM2.5',data:D.ecology.pm25,borderColor:'#e91e63',backgroundColor:'rgba(233,30,99,.12)',borderWidth:2,fill:true,tension:.4,pointRadius:3,pointBackgroundColor:'#e91e63'},
+      {label:'Норма 100',data:Array(7).fill(100),borderColor:'rgba(255,255,255,.15)',borderDash:[5,4],borderWidth:1,pointRadius:0,fill:false},
+    ]);
+    const ab=document.getElementById('aqiBars');
+    if(ab)ab.innerHTML=[{n:'Алматы-1',v:147,pct:73},{n:'Бостандык',v:120,pct:60},{n:'Алмалы',v:108,pct:54},{n:'Медеу',v:82,pct:41},{n:'Наурыз',v:65,pct:32}].map(d=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:7px"><div style="width:80px;font-size:10px;color:var(--t2)">${d.n}</div><div style="flex:1;height:5px;background:var(--b1);border-radius:3px;overflow:hidden"><div style="height:100%;width:${d.pct}%;background:${d.v>130?'#e91e63':d.v>100?'#f59e0b':'#10b981'};border-radius:3px"></div></div><div style="font-size:11px;font-weight:700;width:28px;text-align:right;color:${d.v>130?'#e91e63':d.v>100?'#f59e0b':'#10b981'}">${d.v}</div></div>`).join('');
+    const pl=document.getElementById('pollutants');
+    if(pl)pl.innerHTML=[{n:'PM2.5',v:'147 мкг/м³',norm:'25',c:'#e91e63'},{n:'PM10',v:'105 мкг/м³',norm:'50',c:'#f59e0b'},{n:'NO₂',v:'68 мкг/м³',norm:'40',c:'#f59e0b'},{n:'CO',v:'4.2 мг/м³',norm:'10',c:'#10b981'},{n:'O₃',v:'42 мкг/м³',norm:'100',c:'#10b981'}].map(p=>`<div style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--b1)"><span style="font-size:11px;color:var(--t2)">${p.n}</span><span style="font-size:11px;font-family:var(--m);font-weight:700;color:${p.c}">${p.v}</span><span style="font-size:10px;color:var(--t3)">норма: ${p.norm}</span></div>`).join('');
+  }
+  if(sec==='safety'){
+    mkBar('safetyChart',['Пн','Вт','Ср','Чт','Пт','Сб','Вс'],[
+      {label:'ДТП',data:[5,4,8,6,7,9,4],backgroundColor:'rgba(233,30,99,.7)',borderRadius:3,borderSkipped:false},
+      {label:'Правонарушения',data:[8,7,10,9,11,10,9],backgroundColor:'rgba(245,158,11,.6)',borderRadius:3,borderSkipped:false},
+      {label:'Прочие',data:[4,5,6,4,7,5,4],backgroundColor:'rgba(59,130,246,.5)',borderRadius:3,borderSkipped:false},
+    ],true);
+    const ef=document.getElementById('eventFeed');
+    if(ef)ef.innerHTML=[{t:'09:42',txt:'ДТП на пр. Аль-Фараби / ул. Гагарина — 2 авто, пострадавших нет',c:'var(--red)'},{t:'08:17',txt:'Сигнализация ТЦ «Апорт» — ложная тревога',c:'var(--amber)'},{t:'07:55',txt:'Камера КАМ-14 (Медеу) офлайн. Направлен техник',c:'var(--amber)'},{t:'06:30',txt:'Дежурство начато. 12 экипажей в городе, 3 в резерве',c:'var(--green)'},{t:'23:18',txt:'Нарушение порядка Алмалы — задержано 2 чел.',c:'var(--t3)'},{t:'21:00',txt:'Смена дежурства. Итог суток: 23 инцидента',c:'var(--t3)'}].map(e=>`<div style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--b1)"><div style="width:6px;height:6px;border-radius:50%;margin-top:4px;flex-shrink:0;background:${e.c}"></div><div><div style="font-size:9px;color:var(--t3);font-family:var(--m)">${e.t} · сегодня</div><div style="font-size:11px;color:var(--t2);line-height:1.4;margin-top:2px">${e.txt}</div></div></div>`).join('');
+  }
+  if(sec==='housing'){
+    mkLine('housingChart',['Пн','Вт','Ср','Чт','Пт','Сб','Вс'],[
+      {label:'Аварийные заявки',data:[8,6,11,9,14,10,12],borderColor:'#e91e63',backgroundColor:'rgba(233,30,99,.1)',borderWidth:2,fill:true,tension:.4,pointRadius:3,pointBackgroundColor:'#e91e63'},
+      {label:'Выполнено',data:[7,6,10,9,12,10,9],borderColor:'#10b981',backgroundColor:'transparent',borderWidth:2,tension:.4,pointRadius:3,borderDash:[4,3],fill:false},
+    ]);
+    const wb=document.getElementById('waterBars');
+    if(wb)wb.innerHTML=[{n:'Медеу',v:98,c:'#10b981'},{n:'Наурыз',v:95,c:'#10b981'},{n:'Алмалы',v:92,c:'#10b981'},{n:'Жетысу',v:88,c:'#10b981'},{n:'Турксиб',v:85,c:'#f59e0b'},{n:'Бостандык',v:71,c:'#e91e63'}].map(d=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:7px"><div style="width:80px;font-size:10px;color:var(--t2)">${d.n}</div><div style="flex:1;height:5px;background:var(--b1);border-radius:3px;overflow:hidden"><div style="height:100%;width:${d.v}%;background:${d.c};border-radius:3px"></div></div><div style="font-size:11px;font-weight:700;width:30px;text-align:right;color:${d.c}">${d.v}%</div></div>`).join('');
+    const ns=document.getElementById('networkStatus');
+    if(ns)ns.innerHTML=[{n:'Водоснабжение',v:87,c:'#10b981'},{n:'Теплоснабжение',v:78,c:'#f59e0b'},{n:'Электроснабжение',v:99,c:'#10b981'},{n:'Канализация',v:94,c:'#10b981'},{n:'Освещение',v:98,c:'#10b981'}].map(s=>`<div style="margin-bottom:9px"><div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--t2)">${s.n}</span><span style="font-family:var(--m);font-weight:700;color:${s.c}">${s.v}%</span></div><div style="height:4px;background:var(--b1);border-radius:2px;overflow:hidden"><div style="height:100%;width:${s.v}%;background:${s.c};border-radius:2px;transition:width .6s"></div></div></div>`).join('');
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// MAP
+// ══════════════════════════════════════════════════════
+function initMap(){
+  const mapEl=document.getElementById('leaflet-map');
+  if(!mapEl||leafletMap) return;
+  leafletMap=L.map('leaflet-map',{center:[43.238949,76.889709],zoom:12,zoomControl:false});
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{maxZoom:19}).addTo(leafletMap);
+  L.control.zoom({position:'topright'}).addTo(leafletMap);
+
+  D.incidents.forEach(inc=>{
+    const el=document.createElement('div');
+    el.className='inc-marker '+inc.severity;
+    el.textContent=inc.emoji;
+    const icon=L.divIcon({html:el.outerHTML,className:'',iconSize:[32,32],iconAnchor:[16,16]});
+    const marker=L.marker([inc.lat,inc.lng],{icon}).addTo(leafletMap);
+    marker.bindPopup(`
+      <div style="min-width:230px">
+        <div class="popup-title">${inc.emoji} ${inc.title}</div>
+        <div class="popup-meta">${inc.category} · ${inc.district} · ${inc.time}</div>
+        <div class="popup-grid">
+          <div class="popup-cell"><div class="pc-v" style="color:${inc.severity==='critical'?'#e91e63':'#f59e0b'}">${inc.value}</div><div class="pc-l">${inc.unit}</div></div>
+          <div class="popup-cell"><div class="pc-v" style="color:var(--t2)">${inc.threshold}</div><div class="pc-l">норма</div></div>
+        </div>
+        <div class="popup-forecast">${inc.forecast}</div>
+        <button class="popup-btn" onclick="focusMarker('${inc.id}');openAI('${inc.id}')">✦ ЗАПУСТИТЬ AI АНАЛИЗ</button>
+      </div>`,{maxWidth:250,className:''});
+    marker.on('click',()=>focusMarker(inc.id));
+    mapMarkers.push({id:inc.id,marker});
+  });
+
+  const ml=document.getElementById('mapIncList');
+  if(ml)ml.innerHTML=D.incidents.map(i=>`
+    <div class="mip-item" id="mip-${i.id}" onclick="focusMarker('${i.id}');mapMarkers.find(m=>m.id==='${i.id}')?.marker.openPopup()">
+      <div class="mip-name" style="color:${i.severity==='critical'?'var(--red)':'var(--amber)'}">${i.emoji} ${i.title}</div>
+      <div class="mip-meta">${i.category} · ${i.district}</div>
+    </div>`).join('');
+
+  setTimeout(()=>leafletMap.invalidateSize(),200);
+}
+
+function focusMarker(id){
+  focusedId=id;
+  const inc=D.incidents.find(i=>i.id===id);
+  if(!inc||!leafletMap) return;
+  leafletMap.flyTo([inc.lat,inc.lng],15,{duration:1.2,easeLinearity:.3});
+  document.getElementById('mapDimOverlay').classList.add('active');
+  mapMarkers.forEach(({id:mid,marker})=>{
+    const sev=D.incidents.find(i=>i.id===mid)?.severity||'normal';
+    const focused=mid===id;
+    const em=D.incidents.find(i=>i.id===mid)?.emoji||'📍';
+    const cls=`inc-marker ${sev}${focused?' focused':' dimmed'}`;
+    marker.setIcon(L.divIcon({html:`<div class="${cls}">${em}</div>`,className:'',iconSize:[32,32],iconAnchor:[16,16]}));
+  });
+  document.getElementById('focusChip').style.display='flex';
+  document.getElementById('focusName').textContent=inc.title.substring(0,30)+'…';
+  document.querySelectorAll('.mip-item').forEach(el=>el.classList.remove('focused'));
+  const mip=document.getElementById('mip-'+id);
+  if(mip){mip.classList.add('focused');mip.scrollIntoView({behavior:'smooth',block:'nearest'});}
+}
+
+function clearFocus(){
+  focusedId=null;
+  document.getElementById('mapDimOverlay').classList.remove('active');
+  document.getElementById('focusChip').style.display='none';
+  document.querySelectorAll('.mip-item').forEach(el=>el.classList.remove('focused'));
+  mapMarkers.forEach(({id:mid,marker})=>{
+    const sev=D.incidents.find(i=>i.id===mid)?.severity||'normal';
+    const em=D.incidents.find(i=>i.id===mid)?.emoji||'📍';
+    marker.setIcon(L.divIcon({html:`<div class="inc-marker ${sev}">${em}</div>`,className:'',iconSize:[32,32],iconAnchor:[16,16]}));
+  });
+}
+
+// Fly to incident on map (called from AI modal or incident click)
+function flyToInc(id){
+  switchView('map');
+  setTimeout(()=>{
+    if(!leafletMap){
+      setTimeout(()=>focusMarker(id),600);
+    } else {
+      focusMarker(id);
+    }
+  },400);
+}
+
+// ══════════════════════════════════════════════════════
+// AI MODAL
+// ══════════════════════════════════════════════════════
+function openAI(id){
+  const inc=D.incidents.find(i=>i.id===id);if(!inc)return;
+  document.getElementById('amInc').innerHTML=`<div class="am-inc-icon">${inc.emoji}</div><div><div class="am-inc-title">${inc.title}</div><div class="am-inc-meta">${inc.category} · ${inc.district} · Обновлено: ${inc.time}</div></div>`;
+  document.getElementById('amMapBtn').onclick=()=>{closeAI();flyToInc(id);};
+  document.getElementById('aiOverlay').classList.add('open');
+  showAILoading();
+  setTimeout(()=>{
+    const a=AI_DB[id];
+    if(a) renderAI(inc,a);
+    else callClaudeAPI(inc);
+  },1100);
+}
+
+function showAILoading(){
+  const steps=[{l:'Analyzing system data...',t:0},{l:'Detecting anomalies...',t:320},{l:'Correlating city metrics...',t:680},{l:'Generating response...',t:940}];
+  document.getElementById('amBody').innerHTML=`<div class="am-loading"><div class="am-spinner"></div><div class="am-ls-steps">${steps.map((s,i)=>`<div class="am-ls-row" id="als-${i}"><div class="am-ls-chk wait"></div><span>${s.l}</span></div>`).join('')}</div></div>`;
+  steps.forEach((s,i)=>{
+    setTimeout(()=>{const e=document.getElementById('als-'+i);if(e)e.querySelector('.am-ls-chk').className='am-ls-chk spin-s';},s.t);
+    setTimeout(()=>{const e=document.getElementById('als-'+i);if(e){e.querySelector('.am-ls-chk').className='am-ls-chk done';e.querySelector('.am-ls-chk').textContent='✓';e.style.color='var(--green)';}},s.t+550);
+  });
+}
+
+function renderAI(inc,a){
+  const sc=a.critical>=8?'var(--red)':a.critical>=6?'var(--amber)':'var(--green)';
+  document.getElementById('amBody').innerHTML=`
+    <div class="am-sec">
+      <div class="am-sec-label what">📍 Что происходит</div>
+      <div class="am-sec-text">${a.what}</div>
+    </div>
+    <div class="am-sec" style="border-color:rgba(233,30,99,.2)">
+      <div class="am-sec-label crit">⚡ Уровень критичности</div>
+      <div class="am-score-row">
+        <div class="am-score" style="color:${sc}">${a.critical}<span style="font-size:16px;font-weight:400">/10</span></div>
+        <div class="am-sec-text">${a.criticalText}</div>
+      </div>
+    </div>
+    <div class="am-sec">
+      <div class="am-sec-label rec">✅ Рекомендованные действия</div>
+      <div class="am-steps">${a.steps.map((s,i)=>`<div class="am-step"><div class="am-step-n">${i+1}</div><div class="am-step-t">${s}</div></div>`).join('')}</div>
+    </div>
+    <div class="am-corr"><strong style="color:var(--cyan)">🔗 Корреляция данных:</strong> ${a.correlation.replace(/PM2\.5|CO₂|трафик|загрузка/gi,w=>`<strong>${w}</strong>`)}</div>
+    <div class="am-pred">◆ <strong>Прогноз ИИ:</strong> ${inc.forecast.replace('Прогноз ИИ: ','')}</div>`;
+}
+
+// AI fallback: rule-based generation when API unavailable
+function generateAIResponse(inc){
+  const trafficVal = D.kpi.find(k=>k.id==='traffic')?.value||0;
+  const accidents = D.incidents.filter(i=>i.section==='safety'&&i.severity==='critical').length;
+  let critical = inc.severity==='critical' ? 8 : 5;
+  if(trafficVal>80) critical=Math.min(10,critical+1);
+  if(accidents>2) critical=Math.min(10,critical+1);
+  return {
+    what:`Инцидент: ${inc.title}. Значение ${inc.value} ${inc.unit} превышает норму ${inc.threshold}.`,
+    critical,
+    criticalText:`Требует оперативного реагирования. ${inc.forecast}`,
+    steps:['Оценить масштаб инцидента на месте','Уведомить профильный департамент','Задействовать аварийные ресурсы города'],
+    correlation:'Коррелирует с общей нагрузкой городской инфраструктуры.'
+  };
+}
+
+async function callClaudeAPI(inc){
+  try{
+    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:900,system:`Ты — AI Strategic Advisor системы Smart City Management для Алматы. Отвечай ТОЛЬКО JSON: {"what":"...","critical":N,"criticalText":"...","steps":["шаг1","шаг2","шаг3"],"correlation":"..."}. Язык — русский.`,messages:[{role:'user',content:`Инцидент: ${inc.title}\nКатегория: ${inc.category}\nРайон: ${inc.district}\nЗначение: ${inc.value} ${inc.unit} (норма: ${inc.threshold})\nТренд: ${inc.sparkData.join(', ')}`}]})});
+    const data=await r.json();
+    const txt=data.content?.map(c=>c.text||'').join('').replace(/```json|```/g,'').trim();
+    renderAI(inc,JSON.parse(txt));
+  }catch(e){
+    renderAI(inc,generateAIResponse(inc));
+  }
+}
+
+function closeAI(){document.getElementById('aiOverlay').classList.remove('open');}
+
+// ══════════════════════════════════════════════════════
+// SIMULATION — every 3 seconds, updates all active data
+// ══════════════════════════════════════════════════════
+setInterval(()=>{
+  // KPI values drift
+  D.kpi.forEach(k=>{const d=(Math.random()-.5)*1.8;k.value=Math.round((k.value+d)*10)/10;});
+  renderKPIs();
+
+  // Ecology PM2.5 drift
+  const lp=D.ecology.pm25[D.ecology.pm25.length-1];
+  const np=Math.max(50,Math.min(200,Math.round(lp+(Math.random()-.3)*3)));
+  D.ecology.pm25.push(np);D.ecology.pm25.shift();
+
+  // Traffic values drift
+  const lt=D.traffic.values[D.traffic.values.length-1];
+  const nt=Math.min(100,Math.max(20,Math.round(lt+(Math.random()-.4)*3)));
+  D.traffic.values.push(nt);D.traffic.values.shift();
+  const colors=D.traffic.values.map(v=>v>80?'rgba(233,30,99,.7)':'rgba(59,130,246,.5)');
+
+  // Update charts only if dashboard is active (avoid unnecessary redraws)
+  if(currentView==='dashboard'){
+    if(charts.eco){charts.eco.data.datasets[0].data=[...D.ecology.pm25];charts.eco.update('none');}
+    if(charts.ecoChart){charts.ecoChart.data.datasets[0].data=[...D.ecology.pm25];charts.ecoChart.update('none');}
+    if(charts.ecoChart2){charts.ecoChart2.data.datasets[0].data=[...D.ecology.pm25];charts.ecoChart2.update('none');}
+    if(charts.traffic){charts.traffic.data.datasets[0].data=[...D.traffic.values];charts.traffic.data.datasets[0].backgroundColor=colors;charts.traffic.update('none');}
+    if(charts.trafficChart){charts.trafficChart.data.datasets[0].data=[...D.traffic.values];charts.trafficChart.data.datasets[0].backgroundColor=colors;charts.trafficChart.update('none');}
+    if(charts.trafficChart2){charts.trafficChart2.data.datasets[0].data=[...D.traffic.values];charts.trafficChart2.data.datasets[0].backgroundColor=colors;charts.trafficChart2.update('none');}
+  }
+
+  // Update map markers severity dynamically (if map is loaded)
+  if(currentView==='map'&&leafletMap&&!focusedId){
+    mapMarkers.forEach(({id,marker})=>{
+      const inc=D.incidents.find(i=>i.id===id);
+      if(!inc) return;
+      // Recompute severity from live data
+      const kpiRef=D.kpi.find(k=>k.section===inc.section);
+      if(kpiRef){
+        const liveVal=kpiRef.value;
+        const newSev=liveVal>kpiRef.threshold*1.1?'critical':liveVal>kpiRef.threshold*0.9?'warning':'normal';
+        marker.setIcon(L.divIcon({html:`<div class="inc-marker ${newSev}">${inc.emoji}</div>`,className:'',iconSize:[32,32],iconAnchor:[16,16]}));
+      }
+    });
+  }
+},3000);
+
+// ══════════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded',()=>{
+  renderKPIs();
+  renderIncList();
+  renderMainCharts();
+});
+window.addEventListener('resize',()=>{
+  if(leafletMap) leafletMap.invalidateSize();
+  Object.values(charts).forEach(c=>{try{c.resize();}catch(e){}});
+});
+</script>
+</body>
+</html>
